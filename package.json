@@ -1,0 +1,20 @@
+{
+  "name": "absensi-rfid-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend absensi RFID dengan notifikasi yang dapat diperluas",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.24",
+    "bcryptjs": "^3.0.2",
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4"
+  }
+}
