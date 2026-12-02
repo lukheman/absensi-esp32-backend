@@ -84,8 +84,9 @@ export function flashRedirect(req, res, target, type, message) {
 
 export const isUniqueError = (error) =>
   Boolean(error) &&
-  (error.code === 'ERR_SQLITE_CONSTRAINT_UNIQUE' ||
-    String(error.message ?? '').includes('UNIQUE constraint failed'));
+  (error.code === 'ER_DUP_ENTRY' ||
+    error.errno === 1062 ||
+    String(error.message ?? '').includes('Duplicate entry'));
 
 export function csvCell(value) {
   const text = String(value ?? '');

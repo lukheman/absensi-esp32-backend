@@ -1,7 +1,7 @@
 import './config.js';
 import express from 'express';
 import { env } from './env.js';
-import { db, initializeAdmin, statements, transaction } from './db.js';
+import { closeDb, db, initDb, initializeAdmin, statements, transaction } from './db.js';
 import { authenticateDevice, auth, login, loginPage, logout } from './auth.js';
 import { notify, setProvider } from './notifier.js';
 import {
@@ -50,18 +50,18 @@ const wrap = (handler) => (req, res, next) => {
 
 const field = (value) => String(value ?? '').trim();
 
-function enrollmentData(req) {
+async function enrollmentData(req) {
   const data = {
     active: false,
     namaMahasiswa: '',
     namaPerangkat: '',
     perangkatId: '',
     expires: 0,
-    devices: statements.devices.all(),
+    devices: await statements.devices.all(),
   };
   const perangkatId = field(req.query.perangkat_id);
   if (perangkatId) {
-    const row = statements.enrollmentDetails.get(perangkatId);
+    const row = await statements.enrollmentDetails.get(perangkatId);
     if (row) {
       data.active = true;
       data.expires = row.expires;
@@ -73,16 +73,16 @@ function enrollmentData(req) {
   return data;
 }
 
-function startEnrollment(req, res) {
+async function startEnrollment(req, res) {
   const perangkatId = field(req.body?.perangkat_id);
   const mahasiswaId = field(req.body?.mahasiswa_id);
-  const student = statements.studentById.get(mahasiswaId);
+  const student = await statements.studentById.get(mahasiswaId);
   if (!student) {
     flashRedirect(req, res, '/mahasiswa', 'danger', 'Mahasiswa tidak ditemukan.');
     return;
   }
   try {
-    statements.upsertEnrollment.run(
+    await statements.upsertEnrollment.run(
       perangkatId,
       mahasiswaId,
       nowSeconds() + 3 * 60,
@@ -93,7 +93,7 @@ function startEnrollment(req, res) {
     return;
   }
   res.redirect(303, `/mahasiswa?aktif=1&perangkat_id=${encodeURIComponent(perangkatId)}`);
-  const perangkat = db.prepare('SELECT nama FROM perangkat WHERE id = ?').get(perangkatId);
+  const perangkat = await statements.deviceById.get(perangkatId);
   void notify('pendaftaran_mulai', {
     nama: student.nama,
     perangkat: perangkat?.nama ?? perangkatId,
@@ -104,8 +104,8 @@ function startEnrollment(req, res) {
 
 app.post(
   '/api/absen',
-  wrap((req, res) => {
-    const device = authenticateDevice(req);
+  wrap(async (req, res) => {
+    const device = await authenticateDevice(req);
     if (!device) {
       res.status(401).json({ status: 'gagal', pesan: 'perangkat tidak sah' });
       return;
@@ -118,18 +118,18 @@ app.post(
 
     const waktu = nowRFC3339();
     const now = wibNow();
-    const course = activeCourse(now);
+    const course = await activeCourse(now);
     if (!course) {
       res.status(409).json({ status: 'gagal', pesan: 'tidak ada jadwal aktif' });
       return;
     }
 
-    const outcome = transaction(() => {
-      const sesiId = ensureCourseSession(course, now);
-      const student = statements.studentByUid.get(uid);
+    const outcome = await transaction(async () => {
+      const sesiId = await ensureCourseSession(course, now);
+      const student = await statements.studentByUid.get(uid);
       if (!student) return { status: 404, body: { status: 'gagal', pesan: 'kartu tidak dikenal' } };
       try {
-        statements.insertAbsensi.run(student.id, sesiId, device.id, waktu);
+        await statements.insertAbsensi.run(student.id, sesiId, device.id, waktu);
       } catch (error) {
         if (isUniqueError(error)) {
           return { status: 409, body: { status: 'gagal', pesan: 'sudah absen' } };
@@ -155,13 +155,13 @@ app.post(
 
 app.get(
   '/api/daftar-kartu',
-  wrap((req, res) => {
-    const device = authenticateDevice(req);
+  wrap(async (req, res) => {
+    const device = await authenticateDevice(req);
     if (!device) {
       res.status(401).json({ status: 'gagal', pesan: 'perangkat tidak sah' });
       return;
     }
-    const pending = statements.enrollmentActiveForDevice.get(device.id, nowSeconds());
+    const pending = await statements.enrollmentActiveForDevice.get(device.id, nowSeconds());
     if (!pending) {
       res.json({ status: 'idle' });
       return;
@@ -172,8 +172,8 @@ app.get(
 
 app.post(
   '/api/daftar-kartu',
-  wrap((req, res) => {
-    const device = authenticateDevice(req);
+  wrap(async (req, res) => {
+    const device = await authenticateDevice(req);
     if (!device) {
       res.status(401).json({ status: 'gagal', pesan: 'perangkat tidak sah' });
       return;
@@ -184,13 +184,13 @@ app.post(
       return;
     }
 
-    const outcome = transaction(() => {
-      const pending = statements.enrollmentForDevice.get(device.id);
+    const outcome = await transaction(async () => {
+      const pending = await statements.enrollmentForDevice.get(device.id);
       if (!pending || pending.expires <= nowSeconds()) {
         return { status: 409, body: { status: 'gagal', pesan: 'tidak ada pendaftaran aktif' } };
       }
       try {
-        statements.updateStudentUid.run(uid, pending.studentId);
+        await statements.updateStudentUid.run(uid, pending.studentId);
       } catch (error) {
         if (isUniqueError(error)) {
           return { status: 409, body: { status: 'gagal', pesan: 'kartu sudah terdaftar' } };
@@ -198,7 +198,7 @@ app.post(
         throw error;
       }
       // Tandai selesai alih-alih menghapus agar halaman admin bisa membaca status sukses.
-      statements.finishEnrollment.run(device.id);
+      await statements.finishEnrollment.run(device.id);
       return { status: 200, body: { status: 'ok', nama: pending.nama }, pending, uid };
     });
 
@@ -225,17 +225,18 @@ app.post('/logout', auth, wrap(logout));
 app.get(
   '/',
   auth,
-  wrap((_req, res) => {
+  wrap(async (_req, res) => {
     const now = wibNow();
-    const pending = statements.activeEnrollmentName.get(nowSeconds());
+    const pending = await statements.activeEnrollmentName.get(nowSeconds());
+    const today = await statements.attendanceToday.get(now.date);
     res.type('html').send(
       renderHome({
-        activeCourse: activeCourse(now),
-        nextCourse: nextCourse(now),
-        hadirHariIni: statements.attendanceToday.get(now.date).total,
-        mahasiswa: statements.countRows('mahasiswa'),
-        perangkat: statements.countRows('perangkat'),
-        matakuliah: statements.countRows('matakuliah'),
+        activeCourse: await activeCourse(now),
+        nextCourse: await nextCourse(now),
+        hadirHariIni: Number(today.total),
+        mahasiswa: await statements.countRows('mahasiswa'),
+        perangkat: await statements.countRows('perangkat'),
+        matakuliah: await statements.countRows('matakuliah'),
         pendaftaranAktif: Boolean(pending),
         namaPendaftaran: pending?.nama ?? '',
         pendaftaranPerangkatId: pending?.perangkatId ?? '',
@@ -277,30 +278,34 @@ function parseStudentBody(body) {
   return { nim, nama, noHp, uid: field(body?.uid) };
 }
 
-function saveStudentRecord(data, id = '') {
-  const existing = id ? statements.studentById.get(id) : statements.studentByNim.get(data.nim);
+async function saveStudentRecord(data, id = '') {
+  const existing = id
+    ? await statements.studentById.get(id)
+    : await statements.studentByNim.get(data.nim);
   const uid = data.uid || existing?.uid || randomPlaceholderUid();
-  if (id) statements.updateStudent.run(data.nim, data.nama, uid, data.noHp, id);
-  else statements.upsertStudent.run(data.nim, data.nama, uid, data.noHp);
-  const savedId = id || statements.studentByNim.get(data.nim).id;
-  return statements.studentById.get(savedId);
+  if (id) {
+    await statements.updateStudent.run(data.nim, data.nama, uid, data.noHp, id);
+    return statements.studentById.get(id);
+  }
+  const result = await statements.insertStudent.run(data.nim, data.nama, uid, data.noHp);
+  return statements.studentById.get(result.insertId);
 }
 
 app.post(
   '/api/mahasiswa',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const parsed = parseStudentBody(req.body);
     if (parsed.error) {
       res.status(400).json({ status: 'gagal', pesan: parsed.error });
       return;
     }
     const id = field(req.body?.id);
-    if (id && !statements.studentById.get(id)) {
+    if (id && !(await statements.studentById.get(id))) {
       res.status(404).json({ status: 'gagal', pesan: 'Mahasiswa tidak ditemukan.' });
       return;
     }
-    if (!id && statements.studentByNim.get(parsed.nim)) {
+    if (!id && (await statements.studentByNim.get(parsed.nim))) {
       res.status(409).json({
         status: 'gagal',
         pesan: 'NIM sudah digunakan. Gunakan tombol Ubah untuk memperbarui data.',
@@ -308,7 +313,7 @@ app.post(
       return;
     }
     try {
-      const saved = saveStudentRecord(parsed, id);
+      const saved = await saveStudentRecord(parsed, id);
       res.json({ status: 'ok', mahasiswa: saved });
     } catch (error) {
       if (isUniqueError(error)) {
@@ -326,13 +331,13 @@ app.post(
 app.post(
   '/api/mahasiswa/hapus',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = field(req.body?.id);
     if (!/^\d+$/.test(id)) {
       res.status(400).json({ status: 'gagal', pesan: 'Mahasiswa tidak sah.' });
       return;
     }
-    statements.deleteStudent.run(id);
+    await statements.deleteStudent.run(id);
     res.json({ status: 'ok' });
   }),
 );
@@ -340,10 +345,10 @@ app.post(
 app.get(
   '/api/mahasiswa/rows',
   auth,
-  wrap((_req, res) => {
-    const enrollment = enrollmentData({ query: {} });
+  wrap(async (_req, res) => {
+    const enrollment = await enrollmentData({ query: {} });
     const blocked = enrollment.active || enrollment.devices.length === 0;
-    const students = statements.students.all();
+    const students = await statements.students.all();
     res.json({
       html: renderStudentRows(students, blocked),
       tanpaNomor: students.filter((student) => !student.noHp).length,
@@ -354,22 +359,24 @@ app.get(
 app.get(
   '/mahasiswa',
   auth,
-  wrap((req, res) => {
-    res.type('html').send(renderStudents(statements.students.all(), enrollmentData(req)));
+  wrap(async (req, res) => {
+    res.type('html').send(
+      renderStudents(await statements.students.all(), await enrollmentData(req)),
+    );
   }),
 );
 
 app.post(
   '/mahasiswa',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     if (field(req.body?._action) === 'delete') {
-      statements.deleteStudent.run(field(req.body?.id));
+      await statements.deleteStudent.run(field(req.body?.id));
       flashRedirect(req, res, '/mahasiswa', 'success', 'Mahasiswa dihapus.');
       return;
     }
     if (field(req.body?.mahasiswa_id)) {
-      startEnrollment(req, res);
+      await startEnrollment(req, res);
       return;
     }
 
@@ -380,11 +387,11 @@ app.post(
     }
     const isUpdate = field(req.body?._action) === 'update';
     const editId = isUpdate ? field(req.body?.id) : '';
-    if (isUpdate && !statements.studentById.get(editId)) {
+    if (isUpdate && !(await statements.studentById.get(editId))) {
       flashRedirect(req, res, '/mahasiswa', 'danger', 'Mahasiswa tidak ditemukan.');
       return;
     }
-    if (!isUpdate && statements.studentByNim.get(parsed.nim)) {
+    if (!isUpdate && (await statements.studentByNim.get(parsed.nim))) {
       flashRedirect(
         req,
         res,
@@ -395,7 +402,7 @@ app.post(
       return;
     }
     try {
-      saveStudentRecord(parsed, editId);
+      await saveStudentRecord(parsed, editId);
     } catch (error) {
       if (isUniqueError(error)) {
         flashRedirect(req, res, '/mahasiswa', 'danger', 'NIM atau UID sudah digunakan mahasiswa lain.');
@@ -442,9 +449,20 @@ function parseMatakuliahBody(body) {
   return data;
 }
 
-function saveMatakuliah(data, id = '') {
-  statements.upsertMatakuliah.run(
-    id || null,
+async function saveMatakuliah(data, id = '') {
+  if (id) {
+    await statements.updateMatakuliah.run(
+      data.kode,
+      data.nama,
+      data.hari,
+      data.jamMulai,
+      data.jamSelesai,
+      data.aktif,
+      id,
+    );
+    return statements.matakuliahById.get(id);
+  }
+  const result = await statements.insertMatakuliah.run(
     data.kode,
     data.nama,
     data.hari,
@@ -452,50 +470,52 @@ function saveMatakuliah(data, id = '') {
     data.jamSelesai,
     data.aktif,
   );
-  return statements.matakuliahById.get(id || statements.matakuliah.all().find((item) => item.kode === data.kode).id);
+  return statements.matakuliahById.get(result.insertId);
 }
 
-function deleteMatakuliah(id) {
-  const target = statements.matakuliahById.get(id);
+async function deleteMatakuliah(id) {
+  const target = await statements.matakuliahById.get(id);
   if (!target) return null;
   // Riwayat kehadiran tetap tersimpan lewat baris sesi yang sudah ada.
-  statements.clearMatakuliahRef.run(id);
-  statements.deleteMatakuliah.run(id);
+  await transaction(async () => {
+    await statements.clearMatakuliahRef.run(id);
+    await statements.deleteMatakuliah.run(id);
+  });
   return target;
 }
 
 app.get(
   '/matakuliah',
   auth,
-  wrap((_req, res) => {
-    res.type('html').send(renderSchedules({ items: statements.matakuliah.all() }));
+  wrap(async (_req, res) => {
+    res.type('html').send(renderSchedules({ items: await statements.matakuliah.all() }));
   }),
 );
 
 app.get(
   '/api/matakuliah/rows',
   auth,
-  wrap((_req, res) => {
-    res.json({ html: renderScheduleRows(statements.matakuliah.all()) });
+  wrap(async (_req, res) => {
+    res.json({ html: renderScheduleRows(await statements.matakuliah.all()) });
   }),
 );
 
 app.post(
   '/api/matakuliah',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const parsed = parseMatakuliahBody(req.body);
     if (parsed.error) {
       res.status(400).json({ status: 'gagal', pesan: parsed.error });
       return;
     }
     const id = field(req.body?.id);
-    if (id && !statements.matakuliahById.get(id)) {
+    if (id && !(await statements.matakuliahById.get(id))) {
       res.status(404).json({ status: 'gagal', pesan: 'Jadwal tidak ditemukan.' });
       return;
     }
     try {
-      const saved = saveMatakuliah(parsed, id);
+      const saved = await saveMatakuliah(parsed, id);
       res.json({ status: 'ok', matakuliah: saved });
       void notify('jadwal_diubah', {
         aksi: id ? 'diubah' : 'ditambahkan',
@@ -514,13 +534,13 @@ app.post(
 app.post(
   '/api/matakuliah/hapus',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = field(req.body?.id);
     if (!/^\d+$/.test(id)) {
       res.status(400).json({ status: 'gagal', pesan: 'Jadwal tidak sah.' });
       return;
     }
-    const target = deleteMatakuliah(id);
+    const target = await deleteMatakuliah(id);
     if (!target) {
       res.status(404).json({ status: 'gagal', pesan: 'Jadwal tidak ditemukan.' });
       return;
@@ -536,10 +556,10 @@ app.post(
 app.post(
   '/matakuliah',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = field(req.body?.id);
     if (field(req.body?._action) === 'delete') {
-      const target = deleteMatakuliah(id);
+      const target = await deleteMatakuliah(id);
       flashRedirect(req, res, '/matakuliah', 'success', 'Jadwal dihapus.');
       void notify('jadwal_diubah', {
         aksi: 'dihapus',
@@ -554,7 +574,7 @@ app.post(
       return;
     }
     try {
-      saveMatakuliah(parsed, id);
+      await saveMatakuliah(parsed, id);
     } catch (error) {
       if (isUniqueError(error)) {
         flashRedirect(req, res, '/matakuliah', 'danger', 'Kode matakuliah sudah digunakan.');
@@ -572,23 +592,27 @@ app.post(
 
 /* ---------- Rekap & CRUD riwayat absen ---------- */
 
-function reportFilter(req) {
+async function reportFilter(req) {
   const sesiId = field(req.query.sesi);
   const matakuliahId = field(req.query.matakuliah);
   const filterBy = sesiId ? 'sesi' : 'matakuliah';
   const selected = filterBy === 'sesi' ? sesiId : matakuliahId;
-  const rows =
-    filterBy === 'sesi'
-      ? statements.reportBySession.all(sesiId)
-      : statements.reportByCourse.all(matakuliahId, matakuliahId);
+  let rows;
+  if (filterBy === 'sesi') {
+    rows = /^\d+$/.test(sesiId) ? await statements.reportBySession.all(sesiId) : [];
+  } else if (!matakuliahId) {
+    rows = await statements.reportAll.all();
+  } else {
+    rows = /^\d+$/.test(matakuliahId) ? await statements.reportByCourse.all(matakuliahId) : [];
+  }
   return { rows, filterBy, selected };
 }
 
 app.get(
   '/api/absensi/rows',
   auth,
-  wrap((req, res) => {
-    const { rows, filterBy, selected } = reportFilter(req);
+  wrap(async (req, res) => {
+    const { rows, filterBy, selected } = await reportFilter(req);
     res.json({
       html: renderReportRows(rows),
       jumlah: rows.length,
@@ -601,17 +625,22 @@ app.get(
 app.get(
   '/api/absensi/options',
   auth,
-  wrap((_req, res) => {
+  wrap(async (_req, res) => {
+    const [students, sessions, devices] = await Promise.all([
+      statements.students.all(),
+      statements.allSessions.all(),
+      statements.devices.all(),
+    ]);
     res.json({
-      mahasiswa: statements.students.all().map((item) => ({
+      mahasiswa: students.map((item) => ({
         id: item.id,
         label: `${item.nim} — ${item.nama}`,
       })),
-      sesi: statements.allSessions.all().map((item) => ({
+      sesi: sessions.map((item) => ({
         id: item.id,
         label: `${item.kode ? `${item.kode} · ` : ''}${item.nama}${item.tanggal ? ` (${item.tanggal})` : ''}`,
       })),
-      perangkat: statements.devices.all().map((item) => ({
+      perangkat: devices.map((item) => ({
         id: item.id,
         label: item.nama,
       })),
@@ -622,9 +651,9 @@ app.get(
 app.post(
   '/api/absensi/update',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = field(req.body?.id);
-    const record = /^\d+$/.test(id) ? statements.absensiById.get(id) : null;
+    const record = /^\d+$/.test(id) ? await statements.absensiById.get(id) : null;
     if (!record) {
       res.status(404).json({ status: 'gagal', pesan: 'Riwayat absen tidak ditemukan.' });
       return;
@@ -637,22 +666,28 @@ app.post(
       !/^\d+$/.test(mahasiswaId) ||
       !/^\d+$/.test(sesiId) ||
       !/^\d+$/.test(perangkatId) ||
-      Number.isNaN(Date.parse(waktu)) ||
-      !statements.studentById.get(mahasiswaId) ||
-      !statements.sessionById.get(sesiId) ||
-      !statements.deviceById.get(perangkatId)
+      Number.isNaN(Date.parse(waktu))
     ) {
       res.status(400).json({ status: 'gagal', pesan: 'Data riwayat tidak sah.' });
       return;
     }
-    if (statements.absensiDuplicate.get(mahasiswaId, sesiId, id)) {
+    const [student, session, device] = await Promise.all([
+      statements.studentById.get(mahasiswaId),
+      statements.sessionById.get(sesiId),
+      statements.deviceById.get(perangkatId),
+    ]);
+    if (!student || !session || !device) {
+      res.status(400).json({ status: 'gagal', pesan: 'Data riwayat tidak sah.' });
+      return;
+    }
+    if (await statements.absensiDuplicate.get(mahasiswaId, sesiId, id)) {
       res.status(409).json({
         status: 'gagal',
         pesan: 'Mahasiswa sudah memiliki absensi pada sesi ini.',
       });
       return;
     }
-    statements.updateAbsensi.run(
+    await statements.updateAbsensi.run(
       mahasiswaId,
       sesiId,
       perangkatId,
@@ -660,24 +695,24 @@ app.post(
       id,
     );
     res.json({ status: 'ok' });
-    void notify('absensi_diubah', { id, nama: statements.studentById.get(mahasiswaId).nama });
+    void notify('absensi_diubah', { id, nama: student.nama });
   }),
 );
 
 app.post(
   '/api/absensi/hapus',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = field(req.body?.id);
     if (!/^\d+$/.test(id)) {
       res.status(400).json({ status: 'gagal', pesan: 'Riwayat tidak sah.' });
       return;
     }
-    if (!statements.absensiById.get(id)) {
+    if (!(await statements.absensiById.get(id))) {
       res.status(404).json({ status: 'gagal', pesan: 'Riwayat absen tidak ditemukan.' });
       return;
     }
-    statements.deleteAbsensi.run(id);
+    await statements.deleteAbsensi.run(id);
     res.json({ status: 'ok' });
     void notify('absensi_dihapus', { id });
   }),
@@ -686,8 +721,8 @@ app.post(
 app.get(
   '/rekap',
   auth,
-  wrap((req, res) => {
-    const { rows, filterBy, selected } = reportFilter(req);
+  wrap(async (req, res) => {
+    const { rows, filterBy, selected } = await reportFilter(req);
 
     if (field(req.query.csv) === '1') {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -703,7 +738,7 @@ app.get(
     res.type('html').send(
       renderReport({
         records: rows,
-        matakuliah: statements.matakuliah.all(),
+        matakuliah: await statements.matakuliah.all(),
         selected,
         filterBy,
       }),
@@ -724,14 +759,14 @@ app.post('/pendaftaran', auth, wrap(startEnrollment));
 app.get(
   '/pendaftaran/status',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const perangkatId = field(req.query.perangkat_id);
     if (!/^\d+$/.test(perangkatId)) {
       res.status(400).json({ status: 'gagal', pesan: 'perangkat tidak sah' });
       return;
     }
 
-    const row = statements.enrollmentForDevice.get(perangkatId);
+    const row = await statements.enrollmentForDevice.get(perangkatId);
     if (!row) {
       res.json({ status: 'idle' });
       return;
@@ -744,7 +779,7 @@ app.get(
       return;
     }
     if (row.expires <= nowSeconds()) {
-      statements.deleteEnrollment.run(perangkatId);
+      await statements.deleteEnrollment.run(perangkatId);
       res.json({ status: 'expired', nama: row.nama, sisa: 0 });
       return;
     }
@@ -755,17 +790,15 @@ app.get(
 app.post(
   '/pendaftaran/batal',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const perangkatId = field(req.body?.perangkat_id);
     if (!/^\d+$/.test(perangkatId)) {
       flashRedirect(req, res, '/mahasiswa', 'danger', 'Reader tidak sah.');
       return;
     }
-    statements.deleteEnrollment.run(perangkatId);
+    await statements.deleteEnrollment.run(perangkatId);
     flashRedirect(req, res, '/mahasiswa', 'success', 'Pendaftaran dibatalkan.');
-    const perangkat = db
-      .prepare('SELECT nama FROM perangkat WHERE id = ?')
-      .get(perangkatId);
+    const perangkat = await statements.deviceById.get(perangkatId);
     void notify('pendaftaran_dibatalkan', {
       perangkat: perangkat?.nama ?? perangkatId,
     });
@@ -781,7 +814,8 @@ app.use((error, _req, res, next) => {
   res.status(500).type('text').send('database error');
 });
 
-initializeAdmin();
+await initDb();
+await initializeAdmin();
 
 if (whatsappEnabled()) {
   setProvider({
@@ -812,9 +846,8 @@ else app.listen(port, onListening);
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
     stopWhatsApp();
-    process.exit(0);
+    void closeDb().finally(() => process.exit(0));
   });
 }
 
-// DatabaseSync ditutup otomatis saat proses berhenti; ekspor ini memudahkan pengetesan.
 export { db };
