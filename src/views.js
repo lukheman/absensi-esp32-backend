@@ -21,7 +21,9 @@ const icons = {
   phone: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
   alertTriangle: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`,
   book: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10"/><path d="M6 10h10"/></svg>`,
-  idCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h2"/><path d="M15 13h2"/></svg>`
+  idCard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h2"/><path d="M15 13h2"/></svg>`,
+  copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+  refresh: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`
 };
 
 const toastScript = `
@@ -789,6 +791,7 @@ const nav = () => `<aside class="col-12 col-md-3 col-lg-2 sidebar d-flex flex-co
   <nav class="nav flex-column gap-1">
     <a class="nav-link" href="/">${icons.dashboard} <span>Dashboard</span></a>
     <a class="nav-link" href="/mahasiswa">${icons.students} <span>Mahasiswa &amp; Kartu</span></a>
+    <a class="nav-link" href="/perangkat">${icons.reader} <span>Reader RFID</span></a>
     <a class="nav-link" href="/matakuliah">${icons.schedule} <span>Jadwal Matakuliah</span></a>
     <a class="nav-link" href="/whatsapp">${icons.whatsapp} <span>Notifikasi WhatsApp</span></a>
     <a class="nav-link" href="/rekap">${icons.report} <span>Rekap Kehadiran</span></a>
@@ -1011,7 +1014,7 @@ export function renderHome(data) {
       </div>
     </div>
     <div class="row g-3">
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
         <a class="card card-action h-100" href="/mahasiswa">
           <div class="card-body p-4 d-flex flex-column">
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -1025,7 +1028,21 @@ export function renderHome(data) {
           </div>
         </a>
       </div>
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
+        <a class="card card-action h-100" href="/perangkat">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <div class="brand-icon-box" style="width: 34px; height: 34px; border-radius: 8px;">
+                ${icons.reader}
+              </div>
+              <span class="text-secondary action-arrow">${icons.arrowRight}</span>
+            </div>
+            <h2 class="h6 fw-bold mb-1 text-dark">Reader RFID</h2>
+            <p class="text-secondary small mb-0">Daftarkan perangkat reader ESP32, atur lokasi, dan kelola API key autentikasi.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-sm-6 col-xl-3">
         <a class="card card-action h-100" href="/matakuliah">
           <div class="card-body p-4 d-flex flex-column">
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -1039,7 +1056,7 @@ export function renderHome(data) {
           </div>
         </a>
       </div>
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
         <a class="card card-action h-100" href="/rekap">
           <div class="card-body p-4 d-flex flex-column">
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -1291,7 +1308,7 @@ export function renderStudents(students, enrollment) {
           </div>
         </div>
       </form>
-      ${enrollment.devices.length ? '' : '<p class="text-danger small mt-2 mb-0">Belum ada reader RFID terdaftar di database. Pendaftaran kartu dinonaktifkan.</p>'}
+      ${enrollment.devices.length ? '' : '<p class="text-danger small mt-2 mb-0">Belum ada reader RFID terdaftar di database. Pendaftaran kartu dinonaktifkan. <a href="/perangkat" class="fw-semibold text-danger text-decoration-underline">Daftarkan reader sekarang &rarr;</a></p>'}
       ${enrollment.active ? '<p class="text-secondary small mb-0 mt-2">Pendaftaran kartu sedang berjalan. Reader terkunci sampai selesai atau dibatalkan.</p>' : ''}
     </div></section>
     <section class="card"><div class="card-body p-0">
@@ -1306,6 +1323,237 @@ export function renderStudents(students, enrollment) {
     </div></section>
     ${studentModal()}`,
     { script: `${enrollmentScript}\n${studentModalScript}` },
+  );
+}
+
+function maskApiKey(value) {
+  const key = String(value ?? '');
+  if (key.length <= 18) return key;
+  return `${key.slice(0, 8)}...${key.slice(-6)}`;
+}
+
+function deviceModal() {
+  return `<div class="modal fade" id="perangkatModal" tabindex="-1" aria-labelledby="perangkatModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="perangkatModalLabel">Tambah Reader RFID</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <form id="perangkat-form">
+          <input type="hidden" name="id" id="pf-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="pf-nama">Nama Reader <span class="text-danger">*</span></label>
+              <input class="form-control" id="pf-nama" name="nama" required maxlength="255" placeholder="Contoh: Reader Lab Komputer">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="pf-lokasi">Lokasi <span class="text-secondary fw-normal">(opsional)</span></label>
+              <input class="form-control" id="pf-lokasi" name="lokasi" maxlength="255" placeholder="Contoh: Gedung A Lt. 2">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="pf-api-key">API Key (<code>X-Device-Key</code>) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input class="form-control font-monospace" id="pf-api-key" name="api_key" required maxlength="128" placeholder="Tempel DEVICE_API_KEY ESP32 atau klik Generate">
+                <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" id="pf-generate-key" title="Buat API key acak">
+                  ${icons.refresh} <span>Generate</span>
+                </button>
+              </div>
+              <div class="form-text">Nilai ini harus sama persis dengan konstanta <code>DEVICE_API_KEY</code> di firmware ESP32.</div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="submit" form="perangkat-form" class="btn btn-primary" id="pf-submit">Simpan</button>
+      </div>
+    </div></div>
+  </div>`;
+}
+
+const deviceModalScript = `
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var modalEl = document.getElementById('perangkatModal');
+  if (!modalEl) return;
+  var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  var form = document.getElementById('perangkat-form');
+  var title = document.getElementById('perangkatModalLabel');
+  var submitButton = document.getElementById('pf-submit');
+  var tbody = document.getElementById('perangkat-rows');
+  var apiKeyInput = document.getElementById('pf-api-key');
+
+  function generateHexKey() {
+    var bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand('copy');
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        document.body.removeChild(area);
+      }
+    });
+  }
+
+  function refreshRows() {
+    return fetch('/api/perangkat/rows', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('Gagal memuat data reader'); return r.json(); })
+      .then(function (data) { tbody.innerHTML = data.html; });
+  }
+
+  document.getElementById('pf-generate-key').addEventListener('click', function () {
+    apiKeyInput.value = generateHexKey();
+  });
+
+  modalEl.addEventListener('show.bs.modal', function (event) {
+    var trigger = event.relatedTarget;
+    var mode = trigger ? trigger.getAttribute('data-mode') : 'tambah';
+    form.reset();
+    if (mode === 'edit' && trigger) {
+      title.textContent = 'Ubah Reader RFID';
+      submitButton.textContent = 'Perbarui';
+      document.getElementById('pf-id').value = trigger.dataset.id || '';
+      document.getElementById('pf-nama').value = trigger.dataset.nama || '';
+      document.getElementById('pf-lokasi').value = trigger.dataset.lokasi || '';
+      apiKeyInput.value = trigger.dataset.apiKey || '';
+    } else {
+      title.textContent = 'Tambah Reader RFID';
+      submitButton.textContent = 'Simpan';
+      document.getElementById('pf-id').value = '';
+      apiKeyInput.value = generateHexKey();
+    }
+  });
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var id = document.getElementById('pf-id').value;
+    var payload = {
+      id: id,
+      nama: document.getElementById('pf-nama').value.trim(),
+      lokasi: document.getElementById('pf-lokasi').value.trim(),
+      api_key: apiKeyInput.value.trim()
+    };
+    submitButton.disabled = true;
+    fetch('/api/perangkat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (result) {
+        if (!result.ok) throw new Error(result.data.pesan || 'Gagal menyimpan reader');
+        return refreshRows().then(function () {
+          modal.hide();
+          window.toast('success', id ? 'Reader RFID diperbarui.' : 'Reader RFID didaftarkan.');
+        });
+      })
+      .catch(function (error) { window.toast('danger', error.message); })
+      .finally(function () { submitButton.disabled = false; });
+  });
+
+  document.addEventListener('click', function (event) {
+    var copyBtn = event.target.closest('.btn-copy-key');
+    if (copyBtn) {
+      copyText(copyBtn.dataset.apiKey || '')
+        .then(function () { window.toast('success', 'API key disalin.'); })
+        .catch(function () { window.toast('danger', 'Gagal menyalin API key.'); });
+      return;
+    }
+
+    var button = event.target.closest('.btn-hapus-perangkat');
+    if (!button) return;
+    window.showConfirmModal({
+      title: 'Hapus Reader RFID',
+      message: button.dataset.label || 'Hapus reader RFID ini?',
+      confirmText: 'Ya, Hapus',
+      onConfirm: function () {
+        fetch('/api/perangkat/hapus', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ id: button.dataset.id })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (result) {
+            if (!result.ok) throw new Error(result.data.pesan || 'Gagal menghapus reader');
+            return refreshRows();
+          })
+          .then(function () { window.toast('success', 'Reader RFID dihapus.'); })
+          .catch(function (error) { window.toast('danger', error.message); });
+      }
+    });
+  });
+});
+</script>`;
+
+export function renderDeviceRows(devices) {
+  if (!devices.length) {
+    return '<tr><td colspan="4" class="text-center text-secondary py-5">Belum ada reader RFID terdaftar. Klik <strong>Tambah Reader</strong> untuk mendaftarkan perangkat.</td></tr>';
+  }
+  return devices
+    .map(
+      (d) => `<tr>
+        <td class="ps-3"><div class="fw-medium text-dark">${e(d.nama)}</div></td>
+        <td>${d.lokasi ? `<span class="text-secondary">${e(d.lokasi)}</span>` : '<span class="text-muted">-</span>'}</td>
+        <td>
+          <div class="d-inline-flex align-items-center gap-2">
+            <code class="code-uid" title="${e(d.apiKey)}">${e(maskApiKey(d.apiKey))}</code>
+            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-key" data-api-key="${e(d.apiKey)}" title="Salin API Key">${icons.copy} <span>Salin</span></button>
+          </div>
+        </td>
+        <td class="text-end pe-3"><div class="d-flex gap-1 justify-content-end">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#perangkatModal" data-mode="edit" data-id="${e(d.id)}" data-nama="${e(d.nama)}" data-lokasi="${e(d.lokasi)}" data-api-key="${e(d.apiKey)}" title="Ubah">${icons.edit} <span>Ubah</span></button>
+          <button type="button" class="btn btn-sm btn-outline-danger btn-hapus-perangkat" data-id="${e(d.id)}" data-label="${e(`Hapus reader ${d.nama}?`)}" title="Hapus">${icons.trash}</button>
+        </div></td>
+      </tr>`,
+    )
+    .join('');
+}
+
+export function renderDevices(devices) {
+  return page(
+    'Reader RFID · Absensi RFID',
+    `<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 mb-1">Reader RFID</h1>
+        <p class="text-secondary mb-0">Kelola perangkat reader ESP32 dan API key untuk absensi serta pendaftaran kartu.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#perangkatModal" data-mode="tambah">
+        ${icons.plus} <span>Tambah Reader</span>
+      </button>
+    </div>
+    <div class="alert alert-info d-flex align-items-center gap-2 mb-4" role="status">
+      <span class="text-info-emphasis">${icons.reader}</span>
+      <div class="small">Pastikan <strong>API Key</strong> pada reader sama dengan konstanta <code>DEVICE_API_KEY</code> pada firmware ESP32 (header <code>X-Device-Key</code>).</div>
+    </div>
+    <section class="card"><div class="card-body p-0">
+      <div class="p-4 border-bottom border-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+        <h2 class="h6 fw-bold mb-0">Daftar Reader Terdaftar</h2>
+        <span class="text-secondary small">Reader aktif akan otomatis muncul di halaman <a href="/mahasiswa">Mahasiswa &amp; Kartu</a>.</span>
+      </div>
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-3">Nama Reader</th><th>Lokasi</th><th>API Key</th><th class="text-end pe-3">Aksi</th></tr></thead>
+        <tbody id="perangkat-rows">${renderDeviceRows(devices)}</tbody>
+      </table></div>
+    </div></section>
+    ${deviceModal()}`,
+    { script: deviceModalScript },
   );
 }
 

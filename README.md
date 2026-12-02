@@ -48,7 +48,7 @@ Saat kartu ditap, backend mencari matakuliah aktif pada hari dan jam WIB sekaran
 ## Alur pendaftaran kartu
 
 1. Buat mahasiswa di halaman **Mahasiswa & Kartu**; **nomor HP/WhatsApp wajib diisi**, kolom UID kartu boleh dikosongkan.
-2. Daftarkan reader ke tabel `perangkat` dengan API key unik.
+2. Daftarkan reader melalui halaman **Reader RFID** (`/perangkat`) atau langsung ke tabel `perangkat` dengan API key unik yang sama dengan `DEVICE_API_KEY` di firmware ESP32.
 3. Login admin, buka **Mahasiswa & Kartu**, pilih reader, lalu klik tombol **Daftar kartu** pada baris mahasiswa yang bersangkutan. Data mahasiswa dan pendaftaran kartu berada di satu halaman yang sama.
 4. Halaman menampilkan hitung mundur 3 menit dan status langsung (`Menunggu tap` → `Kartu berhasil didaftarkan`), serta tombol **Batalkan pendaftaran**.
 5. Tap kartu pada reader pilihan. Firmware polling `/api/daftar-kartu` dan mengirim UID ke backend.
@@ -67,11 +67,13 @@ curl -i -H 'X-Device-Key: API_KEY' -H 'Content-Type: application/json' \
 - `GET /api/daftar-kartu` — cek mode pairing perangkat (`idle` / `waiting`).
 - `POST /api/daftar-kartu` — ikat UID ke mahasiswa saat pairing aktif.
 
-Halaman admin: `/`, `/mahasiswa` (tambah, **Ubah**, hapus mahasiswa + daftar kartu), `/matakuliah`, `/whatsapp`, `/rekap`. Navigasi ada di **sidebar kiri**; notifikasi memakai **SweetAlert2 toast** (tanpa alert statis di dalam halaman). URL lama `/pendaftaran` otomatis dialihkan ke `/mahasiswa`.
+Halaman admin: `/`, `/mahasiswa` (tambah, **Ubah**, hapus mahasiswa + daftar kartu), `/perangkat` (tambah, **Ubah**, hapus reader RFID + generate/salin API key), `/matakuliah`, `/whatsapp`, `/rekap`. Navigasi ada di **sidebar kiri**; notifikasi memakai **SweetAlert2 toast** (tanpa alert statis di dalam halaman). URL lama `/pendaftaran` otomatis dialihkan ke `/mahasiswa`.
 
 Tambah dan Ubah mahasiswa memakai **modal**; tombol **+ Tambah mahasiswa** dan **Ubah** membuka form tanpa pindah halaman. Simpan/hapus memakai `fetch` ke API JSON, lalu baris tabel diperbarui langsung (SPA) tanpa me-reload halaman.
 
 Endpoint JSON terkait: `POST /api/mahasiswa`, `POST /api/mahasiswa/hapus`, `GET /api/mahasiswa/rows`.
+
+CRUD reader RFID juga memakai modal + SPA: `GET /api/perangkat/rows`, `POST /api/perangkat`, `POST /api/perangkat/hapus`.
 
 CRUD jadwal matakuliah juga memakai modal + SPA: `GET /api/matakuliah/rows`, `POST /api/matakuliah`, `POST /api/matakuliah/hapus`.
 Rekap CSV: `/rekap?csv=1` atau `/rekap?csv=1&matakuliah=<id>`.

@@ -5,6 +5,8 @@ import { closeDb, db, initDb, initializeAdmin, statements, transaction } from '.
 import { authenticateDevice, auth, login, loginPage, logout } from './auth.js';
 import { notify, setProvider } from './notifier.js';
 import {
+  renderDeviceRows,
+  renderDevices,
   renderHome,
   renderReport,
   renderReportRows,
@@ -32,6 +34,7 @@ import {
   normalizePhone,
   isValidPhone,
   randomPlaceholderUid,
+  randomToken,
 } from './utils.js';
 
 const app = express();
@@ -417,6 +420,125 @@ app.post(
       'success',
       isUpdate ? 'Data mahasiswa diperbarui.' : 'Data mahasiswa tersimpan.',
     );
+  }),
+);
+
+/* ---------- Perangkat reader RFID ---------- */
+
+function parseDeviceBody(body) {
+  const nama = field(body?.nama);
+  const lokasi = field(body?.lokasi);
+  const apiKey = field(body?.api_key);
+  if (!nama || nama.length > 255) {
+    return { error: 'Nama reader wajib diisi (maksimal 255 karakter).' };
+  }
+  if (lokasi.length > 255) {
+    return { error: 'Lokasi reader maksimal 255 karakter.' };
+  }
+  if (apiKey.length > 128) {
+    return { error: 'API key maksimal 128 karakter.' };
+  }
+  return { nama, lokasi, apiKey };
+}
+
+async function saveDeviceRecord(data, existing = null) {
+  const apiKey = data.apiKey || existing?.apiKey || randomToken();
+  if (existing) {
+    await statements.updateDevice.run(data.nama, data.lokasi, apiKey, existing.id);
+    return statements.deviceDetailById.get(existing.id);
+  }
+  const result = await statements.insertDevice.run(data.nama, data.lokasi, apiKey);
+  return statements.deviceDetailById.get(result.insertId);
+}
+
+app.get(
+  '/perangkat',
+  auth,
+  wrap(async (_req, res) => {
+    res.type('html').send(renderDevices(await statements.allDevices.all()));
+  }),
+);
+
+app.get(
+  '/api/perangkat/rows',
+  auth,
+  wrap(async (_req, res) => {
+    res.json({ html: renderDeviceRows(await statements.allDevices.all()) });
+  }),
+);
+
+app.post(
+  '/api/perangkat',
+  auth,
+  wrap(async (req, res) => {
+    const parsed = parseDeviceBody(req.body);
+    if (parsed.error) {
+      res.status(400).json({ status: 'gagal', pesan: parsed.error });
+      return;
+    }
+    const id = field(req.body?.id);
+    let existing = null;
+    if (id) {
+      if (!/^\d+$/.test(id)) {
+        res.status(400).json({ status: 'gagal', pesan: 'Reader tidak sah.' });
+        return;
+      }
+      existing = await statements.deviceDetailById.get(id);
+      if (!existing) {
+        res.status(404).json({ status: 'gagal', pesan: 'Reader tidak ditemukan.' });
+        return;
+      }
+    }
+    try {
+      const saved = await saveDeviceRecord(parsed, existing);
+      res.json({ status: 'ok', perangkat: saved });
+    } catch (error) {
+      if (isUniqueError(error)) {
+        res.status(409).json({
+          status: 'gagal',
+          pesan: 'API key sudah digunakan oleh reader lain.',
+        });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
+app.post(
+  '/api/perangkat/hapus',
+  auth,
+  wrap(async (req, res) => {
+    const id = field(req.body?.id);
+    if (!/^\d+$/.test(id)) {
+      res.status(400).json({ status: 'gagal', pesan: 'Reader tidak sah.' });
+      return;
+    }
+    if (!(await statements.deviceDetailById.get(id))) {
+      res.status(404).json({ status: 'gagal', pesan: 'Reader tidak ditemukan.' });
+      return;
+    }
+    const used = await statements.deviceAttendanceCount.get(id);
+    if (Number(used?.total ?? 0) > 0) {
+      res.status(409).json({
+        status: 'gagal',
+        pesan: 'Reader tidak dapat dihapus karena sudah tercatat pada riwayat absensi.',
+      });
+      return;
+    }
+    try {
+      await statements.deleteDevice.run(id);
+    } catch (error) {
+      if (error?.code === 'ER_ROW_IS_REFERENCED_2' || error?.errno === 1451) {
+        res.status(409).json({
+          status: 'gagal',
+          pesan: 'Reader tidak dapat dihapus karena sudah tercatat pada riwayat absensi.',
+        });
+        return;
+      }
+      throw error;
+    }
+    res.json({ status: 'ok' });
   }),
 );
 

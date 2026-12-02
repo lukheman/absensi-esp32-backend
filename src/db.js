@@ -215,6 +215,12 @@ export const statements = {
   students: prepare('SELECT id, nim, nama, uid_kartu AS uid, no_hp AS noHp FROM mahasiswa ORDER BY nim'),
   devices: prepare('SELECT id, nama FROM perangkat ORDER BY nama'),
   deviceById: prepare('SELECT id, nama FROM perangkat WHERE id = ?'),
+  allDevices: prepare('SELECT id, nama, lokasi, api_key AS apiKey FROM perangkat ORDER BY nama, id'),
+  deviceDetailById: prepare('SELECT id, nama, lokasi, api_key AS apiKey FROM perangkat WHERE id = ?'),
+  insertDevice: prepare('INSERT INTO perangkat (nama, lokasi, api_key) VALUES (?, ?, ?)'),
+  updateDevice: prepare('UPDATE perangkat SET nama = ?, lokasi = ?, api_key = ? WHERE id = ?'),
+  deleteDevice: prepare('DELETE FROM perangkat WHERE id = ?'),
+  deviceAttendanceCount: prepare('SELECT COUNT(*) AS total FROM absensi WHERE perangkat_id = ?'),
 
   // Jadwal mingguan: 1 = Senin ... 7 = Minggu. Jam dalam WIB (UTC+7).
   matakuliah: prepare(
