@@ -1,14 +1,14 @@
 # Backend absensi RFID (Node.js)
 
-Backend panel admin dan API untuk absensi RFID. Ditulis dengan **Express**, **bcryptjs**, dan modul bawaan `node:sqlite` (tidak memerlukan SQLite native/build tools).
+Backend panel admin dan API untuk absensi RFID. Ditulis dengan **Express**, **bcryptjs**, dan **MySQL** (`mysql2`).
 
 ## Persiapan
 
-Butuh **Node.js 22.5+** (modul `node:sqlite`) dan npm.
+Butuh **Node.js 22.5+**, npm, dan server **MySQL / MariaDB**.
 
 ```sh
 cp .env.example .env
-# Edit .env: set ADMIN_USER dan ADMIN_PASSWORD kuat.
+# Edit .env: set ADMIN_USER, ADMIN_PASSWORD kuat, dan kredensial MySQL (DB_HOST, DB_USER, DB_PASSWORD, DB_NAME).
 npm install
 npm start
 ```
@@ -22,10 +22,14 @@ Variabel environment:
 | `ADMIN_USER` | - | Username admin (wajib) |
 | `ADMIN_PASSWORD` | - | Password admin (wajib) |
 | `ADDR` | `:8080` | Alamat listen |
-| `DB_PATH` | `absensi.db` | File SQLite |
+| `DB_HOST` | `localhost` | Host server MySQL |
+| `DB_PORT` | `3306` | Port server MySQL |
+| `DB_USER` | `root` | Username MySQL |
+| `DB_PASSWORD` | `` | Password MySQL |
+| `DB_NAME` | `absensi` | Nama database MySQL |
 | `COOKIE_SECURE` | `true` | Set `false` hanya untuk HTTP lokal; produksi wajib TLS di nginx |
 
-`.env` dimuat tanpa menimpa environment yang sudah tersedia. Database dibuat otomatis; akun admin hanya dibuat saat pertama kali. Hash bcrypt dari backend Go lama masih bisa dipakai, sehingga database `absensi.db` existing dapat langsung digunakan (kolom `uid_sebelumnya` pada `pendaftaran_kartu`, serta `matakuliah_id` dan `tanggal` pada `sesi` ditambahkan otomatis saat start).
+`.env` dimuat tanpa menimpa environment yang sudah tersedia. Database (jika user memiliki hak `CREATE DATABASE`) dan tabel dibuat otomatis saat start; akun admin hanya dibuat saat pertama kali. Jika punya data lama di `absensi.db`, jalankan `node scripts/migrate-sqlite-to-mysql.js` untuk memindahkan data ke MySQL.
 
 ## Jadwal matakuliah dan absensi otomatis
 

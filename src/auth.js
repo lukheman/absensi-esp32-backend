@@ -10,13 +10,13 @@ import {
   setFlash,
 } from './utils.js';
 
-export function auth(req, res, next) {
+export async function auth(req, res, next) {
   const token = parseCookies(req).admin_session;
   if (!token) {
     res.redirect(303, '/login');
     return;
   }
-  const session = statements.webSessionByHash.get(hashToken(token));
+  const session = await statements.webSessionByHash.get(hashToken(token));
   if (!session || session.expires < nowSeconds()) {
     res.redirect(303, '/login');
     return;
@@ -24,29 +24,29 @@ export function auth(req, res, next) {
   next();
 }
 
-export function authenticateDevice(req) {
+export async function authenticateDevice(req) {
   const key = req.get('X-Device-Key') ?? '';
-  return statements.deviceByKey.get(key) ?? null;
+  return (await statements.deviceByKey.get(key)) ?? null;
 }
 
-export function recordFailedLogin(ip) {
-  const row = statements.loginLimit.get(ip);
+export async function recordFailedLogin(ip) {
+  const row = await statements.loginLimit.get(ip);
   let attempts = (row?.attempts ?? 0) + 1;
   let blockedUntil = 0;
   if (attempts >= 5) {
     attempts = 0;
     blockedUntil = nowSeconds() + 5 * 60;
   }
-  statements.upsertLoginLimit.run(ip, attempts, blockedUntil);
+  await statements.upsertLoginLimit.run(ip, attempts, blockedUntil);
 }
 
 export function loginPage(_req, res) {
   res.type('html').send(renderLogin());
 }
 
-export function login(req, res) {
+export async function login(req, res) {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const row = statements.loginLimit.get(ip);
+  const row = await statements.loginLimit.get(ip);
   if (row && nowSeconds() < row.blockedUntil) {
     setFlash(res, 'danger', 'Terlalu banyak percobaan. Coba lagi dalam 5 menit.');
     res.redirect(303, '/login');
@@ -55,19 +55,19 @@ export function login(req, res) {
 
   const username = String(req.body?.username ?? '');
   const password = String(req.body?.password ?? '');
-  const admin = statements.adminByUsername.get(username);
+  const admin = await statements.adminByUsername.get(username);
   const valid = admin && bcrypt.compareSync(password, admin.passwordHash);
   if (!valid) {
-    recordFailedLogin(ip);
+    await recordFailedLogin(ip);
     setFlash(res, 'danger', 'Username atau password salah.');
     res.redirect(303, '/login');
     return;
   }
 
-  statements.clearLoginLimit.run(ip);
+  await statements.clearLoginLimit.run(ip);
   const token = randomToken();
   const expiresAt = nowSeconds() + 12 * 60 * 60;
-  statements.insertWebSession.run(hashToken(token), expiresAt);
+  await statements.insertWebSession.run(hashToken(token), expiresAt);
   res.cookie('admin_session', token, {
     path: '/',
     httpOnly: true,
@@ -78,9 +78,9 @@ export function login(req, res) {
   res.redirect(303, '/');
 }
 
-export function logout(req, res) {
+export async function logout(req, res) {
   const token = parseCookies(req).admin_session;
-  if (token) statements.deleteWebSession.run(hashToken(token));
+  if (token) await statements.deleteWebSession.run(hashToken(token));
   res.clearCookie('admin_session', {
     path: '/',
     httpOnly: true,

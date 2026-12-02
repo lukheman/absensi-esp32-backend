@@ -23,13 +23,13 @@ export function wibToUTC(dateString, timeString) {
   return new Date(utc).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-export function activeCourse(now = wibNow()) {
-  return statements.activeCourses.get(now.hari, now.time, now.time) ?? null;
+export async function activeCourse(now = wibNow()) {
+  return (await statements.activeCourses.get(now.hari, now.time, now.time)) ?? null;
 }
 
-export function nextCourse(now = wibNow()) {
+export async function nextCourse(now = wibNow()) {
   let best = null;
-  for (const course of statements.matakuliah.all()) {
+  for (const course of await statements.matakuliah.all()) {
     if (course.aktif !== 1) continue;
     let delta = (course.hari - now.hari + 7) % 7;
     if (delta === 0 && course.jamMulai <= now.time) delta = 7;
@@ -47,16 +47,17 @@ export function nextCourse(now = wibNow()) {
 }
 
 // Satu baris sesi per (matakuliah, tanggal) dipakai sebagai bucket kehadiran.
-export function ensureCourseSession(course, now = wibNow()) {
-  const existing = statements.sessionForCourse.get(course.id, now.date);
+export async function ensureCourseSession(course, now = wibNow()) {
+  const existing = await statements.sessionForCourse.get(course.id, now.date);
   if (existing) return existing.id;
 
-  statements.insertCourseSession.run(
+  await statements.insertCourseSession.run(
     `${course.kode} · ${course.nama}`,
     wibToUTC(now.date, course.jamMulai),
     wibToUTC(now.date, course.jamSelesai),
     course.id,
     now.date,
   );
-  return statements.sessionForCourse.get(course.id, now.date).id;
+  const row = await statements.sessionForCourse.get(course.id, now.date);
+  return row.id;
 }

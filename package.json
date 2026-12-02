@@ -15,6 +15,7 @@
     "@whiskeysockets/baileys": "^6.7.24",
     "bcryptjs": "^3.0.2",
     "express": "^5.1.0",
+    "mysql2": "^3.26.0",
     "qrcode": "^1.5.4"
   }
 }
